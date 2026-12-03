@@ -64,11 +64,15 @@
         </a>
         {% endif %}
 
-        {% if site.posts.size > 0 %}
+        {% assign recent_posts = site.posts %}
+        {% if page.featured_series %}
+          {% assign recent_posts = recent_posts | where_exp: "post", "post.series != page.featured_series" %}
+        {% endif %}
+        {% if recent_posts.size > 0 %}
         <div class="sidebar-recent-posts">
           <h3>Recent posts</h3>
           <ul>
-            {% for post in site.posts limit: 8 %}
+            {% for post in recent_posts limit: 8 %}
             <li>
               <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
               <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %d, %Y" }}</time>
