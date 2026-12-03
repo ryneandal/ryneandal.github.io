@@ -19,41 +19,21 @@ excerpt: >
   goes missing, though recovery depends on the workflow involved.
 ---
 
-Part Four used a lentil-salad note to show what a recipe plan contains. Suppose I've approved that plan and n8n asks Vault-AI to create the note in Obsidian. The connection drops before Vault-AI replies. n8n can report the attempt as failed even if Vault-AI already wrote the note. Before trying again, I'd want to know which write I authorized and what evidence it left behind.
+Suppose I've approved the lentil-salad plan from Part Four. n8n asks Vault-AI to create the note in Obsidian, and the connection drops before Vault-AI replies. n8n can report the attempt as failed even if Vault-AI already wrote the note. Before trying again, I'd want to know which write I authorized and what evidence it left behind.
 
-## Which recipe did I approve?
+## The plan ID on the approval
 
-A single roundup can produce a salad plan and a soup plan. The article path tells me where the recipes came from. Each plan ID identifies the exact Markdown and destination I reviewed for one recipe.
-
-The approval service stores my decision in PostgreSQL under a separate approval ID. The approval request carries the plan ID alongside it. The two IDs let n8n correlate a result with both the decision and the write it covers.
+One roundup can produce several recipe plans. The plan ID tells me exactly which Markdown and destination I approved. The approval service records my decision under its own ID and carries the plan ID with it, so I can look up the write from the decision.
 
 ![Approval Inbox showing a pending request to create one lentil-salad note and a separate approval requirement for Mealie]({{ '/assets/img/making-my-notes-useful-again/approval-inbox-recipe.png' | relative_url }})
 
 *The pending approval covers one Obsidian note. Sending that recipe to Mealie requires a separate approval.*
 
-## A worker picks up the approval
-
-Recording my decision and claiming it for execution use separate transactions. When the dispatcher in n8n polls for work, the approval service selects an eligible row for the registered executor using `FOR UPDATE SKIP LOCKED`. Overlapping polls can take other work while that row is locked. The transaction marks the request `claimed` and sets a lease that can last only until the approval expires. It increments the attempt count when the worker claims the job, before the worker calls Vault-AI. PostgreSQL releases the row lock at commit.
-
-Each claim comes with a new grant. The approval service stores its hash and checks it when the executor reports an outcome. A report with an expired lease is rejected. If the approval is still valid, another worker for the same executor can reclaim the job and gets a new grant. A request the first worker already sent to Vault-AI can still be in flight.
-
-An accepted failure report takes the approval to the terminal `failed` state. The service stores the n8n execution reference and clears the grant. Future polls skip that approval. Since the vault write happens outside the PostgreSQL transaction, the file may already be there.
-
-## One filename in the cooking folder
-
-The n8n child workflow uses a separate approval credential to call Vault-AI. It sends the plan ID and repeats it in `confirm_plan_id`. Vault-AI recomputes the fingerprint of the stored plan and validates its identity. The fingerprint covers the planned contents and destination, along with the source path and hash. An edit to the stored Markdown under the same plan ID fails that check.
-
-Without a matching receipt, Vault-AI checks the saved roundup against the source revision in the plan before creating the note. If I've edited the roundup since review, the write stops and I'd prepare a new plan against the revised source.
-
-A destination can appear between a check that the filename is free and the actual write. Vault-AI writes the full Markdown to a temporary file next to the destination and calls `fsync` on that file. Then it uses `os.link` to publish the complete file under the final name and removes the temporary name. The link fails if another file already occupies the destination, even if it's empty.
-
-After creating the file, Vault-AI saves a receipt with the plan fingerprint, reviewer, application time and recorded operations. It then appends the success audit entry. The child workflow requires a single successful response with both expected IDs, at least one operation, and a state of `applied` or `already-applied`.
-
 ## What I'd check after a lost reply
 
-I'd start with the plan ID on the failed approval and look up Vault-AI's receipt. The approval names an n8n execution, but both the dispatcher and child workflow set `saveDataErrorExecution` to `none`. A receipt that matches the plan fingerprint and its expected operations records an earlier application. I'd open the note to see what's there now.
+I'd take the plan ID from the approval and look for the receipt JSON in Vault-AI. A receipt that matches the saved plan's fingerprint and expected operations records an earlier application. I'd still open the note to see what's there now.
 
-Vault-AI stores the receipt as JSON under the plan ID. I can look for that same ID in the mutation audit, which records the fingerprint, actor, and outcome alongside the operation. The audit gives me something to search when I've disabled execution payload retention in n8n. For the exact Markdown I approved, I'd open the saved plan.
+I can also search the mutation audit for the plan ID and see who asked for the write and how it ended. The approval records an n8n execution reference, but the dispatcher and child workflow both set `saveDataErrorExecution` to `none`. For the exact Markdown I approved, I'd open the saved plan.
 
 In the sample vault below, the note gets a reminder to taste before adding salt between the initial apply and a separately authorized replay of the same plan. On replay, Vault-AI matches the receipt against the fingerprint and expected operations, records the replay and returns `already-applied`. It returns before rechecking the roundup or writing the recipe, so the edit stays in the note.
 
@@ -61,18 +41,30 @@ In the sample vault below, the note gets a reminder to taste before adding salt 
 
 *In the sample vault, the second request returned `already-applied` and the note still contained the salt reminder.*
 
-For a recipe create, Vault-AI returns from the receipt without checking the destination. Moving the note after the first apply would leave the receipt pointing to the original location, and replaying the plan would leave that path empty. I'd search the vault for the moved note.
+A recipe-create replay returns from the receipt without checking the destination. If I'd moved the note since the original write, the receipt would still point to the old path. I'd search the vault for the note.
 
-Publishing the file, writing the receipt and appending the audit entry are separate operations. A process that stops after the hard link and before saving the receipt can leave a complete file with no receipt. If saving the receipt succeeds and the audit append then raises an exception, the error handler removes the new receipt and leaves the recipe file in place. By then I may have opened and edited it.
+## When there's a file and no receipt
 
-With a file and no receipt, I'd compare the existing note with the exact Markdown saved in the plan. A match tells me I have the intended contents. A difference, such as the salt reminder, is something I'd review and might want to keep. Neither comparison establishes who created the file. The occupied destination blocks another create. If the receipt and the file are both absent, I'd check the roundup and arrange a new authorized write.
+To apply the plan, n8n uses a separate credential and sends the plan ID again in `confirm_plan_id`. Vault-AI checks the plan fingerprint. If there's no matching receipt, it checks the saved roundup's revision before it tries to write.
+
+Vault-AI writes the complete Markdown to a temporary file beside the destination, calls `fsync`, then uses `os.link` to give the file its final name. If I create the note after Vault-AI checks that the filename is free, the link fails and my file stays in place, even if it's empty.
+
+The receipt and audit entry come after the hard link. A process that stops before saving the receipt can leave a complete file behind. If the receipt saves and the audit append then raises an exception, the error handler removes the new receipt and leaves the recipe file in place. By then I may have opened and edited it.
+
+With a file and no receipt, I'd compare the note with the exact Markdown in the plan. A match tells me I have the intended contents. A difference, such as the salt reminder, is something I might want to keep. Neither comparison establishes who created the file, and the occupied path blocks another create. If I find neither a receipt nor a file, I'd check the roundup and arrange a new authorized write.
+
+## When another worker can try
+
+The approval service claims work in PostgreSQL with `FOR UPDATE SKIP LOCKED` and issues a grant for the lease. Once the lease expires, the old grant can't report an outcome. Another worker can claim the job if the approval is still valid, even if the earlier request to Vault-AI is in flight. If the service accepts a failure report, it marks the approval terminal `failed` and future polls skip it. The vault write happens outside that transaction, so I still need to check the file and receipt.
 
 ## The same lost reply in my reading history
 
-Ryot stores mutable reading progress. An Apple Books export can bring a newer value while the adapter still needs to account for a pending write to Ryot. The adapter commits its intended operation to a local SQLite journal before sending the request. On the next run it can look for the marker attached to a new reading or read back a tracked reading's ID and progress after an update.
+The Apple Books adapter has a similar problem with reading progress in Ryot. It commits the intended operation to a local SQLite journal before sending the write. On the next run it can look for a marker on a new reading or read back the ID and progress of an existing one.
 
-The sync endpoint takes an empty JSON object. The caller can start a sync, and the adapter owns the database queries and the writes. It checks Ryot through a read-only PostgreSQL connection and uses fixed GraphQL mutations without automatic transport retries. If the reply goes missing, the pending operation and the next read-back determine what the adapter can confirm.
+The adapter reads Ryot through a read-only PostgreSQL connection and uses fixed GraphQL mutations without automatic transport retries. If the reply goes missing, I have the pending operation and what Ryot reports now.
 
 One regression test starts at 20%. The attempted update to 40% is still unresolved when the sync returns. The test completes the queued update, simulates a manual edit to 50% in Ryot and then passes a new Apple Books export at 60%. The adapter reads back 50%, which fails to confirm the pending 40% write. The test checks that the next sync reports the source record as unresolved and leaves Ryot at 50%.
 
-The daily-note job from [the first post](https://ryneandal.github.io/2026/10/24/making-my-notes-useful-again) has a narrower policy. It has standing permission to create today's missing note from a fixed template. A file already at that path is enough for the job to stop, even if I just created an empty note. I can open today's note and keep working in it while my dictated answers wait for their own review.
+The daily-note job from [the first post](https://ryneandal.github.io/2026/10/24/making-my-notes-useful-again) can stop as soon as it finds today's file, even if I just created an empty note. For reading progress, seeing 50% is enough reason to leave it alone. Applying 60% would replace an intervening edit while the 40% write was still unresolved.
+
+If I come back later and can't remember whether the salad made it into my vault, I can open the plan I approved, check the receipt, and read the note as it stands. Then I can pick up where I stopped.

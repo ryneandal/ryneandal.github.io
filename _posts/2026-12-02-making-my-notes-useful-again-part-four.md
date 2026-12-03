@@ -21,17 +21,23 @@ excerpt: >
   I review, with missing details left visible.
 ---
 
-When I'm cooking from a saved article, I want the ingredients and steps in a note I can keep open. I mentioned [the workflow in Part One](https://ryneandal.github.io/2026/10/24/making-my-notes-useful-again), and the roundup run in Part Three showed what happens when some pages are unavailable. For each recipe the workflow can read, I want to be able to check the proposed note against its source before I take it into the kitchen.
+In the sample run below, the workflow saved a plan for a lentil-salad note and left the flatbread unresolved because its page was unavailable. I could review the salad on its own.
+
+When I'm cooking from a saved article, I want the ingredients and steps in a note I can keep open. I mentioned [the workflow in Part One](https://ryneandal.github.io/2026/10/24/making-my-notes-useful-again). Before I cook from a note like this one, I want to be able to check it against the article.
+
+![The frozen lentil-salad proposal shows ingredients, steps, and a source reference. The flatbread is marked review-required because its page is unavailable.]({{ '/assets/img/making-my-notes-useful-again/recipe-note-preview.png' | relative_url }})
+
+*The salad plan contains the Markdown I'd approve. The flatbread still needs a readable source.*
 
 ## Picking up a saved article
 
-Suppose a roundup has a lentil salad in the body, tomato soup on a linked page and a flatbread recipe behind a login. The saved article might be enough for the salad. The soup needs another source, and the flatbread may stay unresolved.
+For the walkthrough, suppose a roundup has a lentil salad in the body, tomato soup on a linked page and a flatbread recipe behind a login. The saved article might be enough for the salad. The soup needs another source, and the flatbread may stay unresolved.
 
 I can pass a saved note's path to the n8n workflow or let it take the next candidate from the queue. Miyo helps me find the note when I don't remember where I filed it. Vault-AI starts extraction from the Markdown at the selected path.
 
 For the queue, Vault-AI looks for `recipe_compilation: true` in the note's frontmatter or in a pending classification plan for that path and file hash. The second path lets extraction start before I've approved filing the roundup. A numbered recipe title can qualify as a discovery hint in supported folders such as the unclassified inbox. Karakeep captures require an explicit compilation signal.
 
-Vault-AI hashes the saved Markdown before reading recipes from its body. With link fetching enabled it can fetch the original article if the note is little more than a URL. Vault-AI uses the fetched text for extraction and keeps the saved Markdown hash as the write precondition.
+If a saved note is little more than a URL, Vault-AI can fetch the original article when link fetching is enabled. It keeps a hash of the saved Markdown either way, so it can check that file before writing a recipe note.
 
 ## Finding the recipe text
 
@@ -41,26 +47,24 @@ The fetcher accepts public HTTP and HTTPS pages and checks each redirect. It fol
 
 Vault-AI first compares the normalized title with the schema.org `Recipe` entries in the page's JSON-LD. If exactly one entry matches, Vault-AI checks it for ingredients and instructions before using its fields. A missing or ambiguous match, or a match with incomplete fields, sends the page text to the model for extraction. Time and servings can stay blank.
 
-Both paths go through the same checks. Vault-AI decodes HTML entities and collapses whitespace before testing whether the title, ingredients, instructions and any supplied times or serving values occur in the acquired text. Changing “a handful of parsley” to “¼ cup parsley” fails unless the second phrase also appears in that text. Vault-AI rejects an extraction marked incomplete, one with an empty ingredient or instruction list, or one whose title fails the normalized comparison.
+Either way, Vault-AI checks the title, ingredients, instructions, and any supplied times or servings against the acquired text. Changing “a handful of parsley” to “¼ cup parsley” fails unless the second phrase also appears there. The recipe needs an ingredient list and instructions before it can become a plan.
 
 An ingredient can occur on the page under a different recipe. The checks can also pass when a dressing amount was omitted or two steps were put in the wrong order. I review the proposed note with the relevant source open.
 
 ## Saving the version I review
 
-Vault-AI derives a linked recipe's source ID from the final URL. It drops known tracking parameters, keeps the remaining query values and carries over the fragment from the original link in the roundup. For an inline recipe it uses the compilation URL or local path and the normalized recipe title. Two recipes can share the title “Tomato Soup” without sharing an ID. Vault-AI uses the source ID to choose a destination and look up an existing note or pending plan.
+A linked recipe gets its source ID from the resolved URL, with known tracking parameters removed and the original section fragment preserved. An inline recipe uses the roundup's URL or path and the normalized recipe title. Two recipes called “Tomato Soup” can belong to different sources. The ID lets Vault-AI find an existing note or plan for the right one.
 
-Vault-AI's preview returns the proposed Markdown and each recipe's outcome without saving a plan. The n8n webhook returns a summary. In planning mode, Vault-AI saves a separate create plan for each new, complete recipe. The plan holds the exact Markdown, destination and hash of the saved article, so I can reopen the version I'm approving without running the model again.
+Preview shows what happened to each recipe without saving a plan. In planning mode Vault-AI saves the exact Markdown, destination, and saved article hash for each new, complete recipe. I can reopen the version I'm approving without running the model again.
 
-A repeat run against the same saved revision can reuse its recorded result. Once a missing source is available, I can ask Vault-AI to retry unresolved recipes. It may fetch linked pages again while finding the recipes, and it reuses successful notes and valid pending plans.
+When a missing page becomes available, I can retry unresolved recipes against the same saved roundup. Vault-AI may fetch pages again while finding the recipes, and it reuses successful notes and valid pending plans.
 
-Vault-AI takes an exclusive file lock before recipe extraction makes any model calls. The same lock covers all extraction runs. An overlapping request gets `409 recipe_compilation_already_running`. The process releases the lock on exit, so an interrupted run doesn't leave a reservation that I have to clear. The audit entry for a completed batch records the saved source path, requested route, elapsed time, and counts by outcome. The proposed recipe text stays in the review artifacts.
+Vault-AI takes one file lock for extraction. If a batch is already running, a second request gets `409 recipe_compilation_already_running`. For a completed batch, I can check the audit for the source path, route, elapsed time, and counts. I open the review artifact to see the proposed recipe.
 
-![The frozen lentil-salad proposal shows ingredients, steps, and a source reference. The flatbread is marked review-required because its page is unavailable.]({{ '/assets/img/making-my-notes-useful-again/recipe-note-preview.png' | relative_url }})
-
-*The sample run saved a plan for the salad and marked the flatbread as needing review. It exercised two recipes from the example.*
-
-Before creating a note, Vault-AI checks the saved roundup against the plan. Editing or moving the source calls for a new proposal. The recipe note records `compilation_source` for the roundup and `extraction_sha256` for the hash of the text Vault-AI used. For a linked recipe, that hash comes from the recipe page's extracted text. Apply checks the local roundup and writes the frozen Markdown without checking for a later correction to the linked page.
+Before creating the note, Vault-AI checks whether the saved roundup still matches the plan. The new note records the roundup under `compilation_source` and the hash of the text used for extraction under `extraction_sha256`. For a linked recipe, that's the text from the recipe page. Apply writes the reviewed Markdown without fetching that page again.
 
 After I approve the plan, Vault-AI creates the note in my cooking folder and leaves the roundup in place. The new note starts in `automation_state: sync-pending`. Sending it to Mealie, my recipe manager, is a separate write that I can preview and approve on its own.
 
-The sync adapter looks up the Mealie recipe by source ID even if I've renamed the Markdown file. It compares a hash of the proposed payload with the one recorded for the managed recipe. For notes from a roundup, a different payload produces a conflict for review. If the publisher changes a recipe later, I still have to open the source and decide which version I want to cook from.
+If I rename the Markdown file, the sync adapter can still find the Mealie recipe by source ID. If the payload for a roundup recipe has changed, the adapter flags a conflict for me to review.
+
+The sample salad calls for two tablespoons of lemon juice. If that seems like a lot for a cup of lentils, I can open *Two lunches* from the bottom of the note and check the roundup before I pour it in.
