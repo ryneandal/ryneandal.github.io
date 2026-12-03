@@ -43,7 +43,7 @@ I keep direct filesystem access out of the agent's toolset, especially when it w
 
 Originally, getting a task list in my daily note meant finishing the journal interview and approving the whole thing. I wanted the list there at six, including on mornings when I never got around to the interview. I gave the scheduled job standing permission to create a missing daily note from a fixed template.
 
-n8n runs the job at 06:00, Europe/Madrid. If my Mac is asleep, the workflow doesn't backfill the missed note when it wakes. n8n sends the task snapshot with `dry_run` set to false. Omitting that flag gives a preview. Vault-AI chooses the filename using the date in Madrid and fills in the static template without a model call. The endpoint rejects a caller-supplied path or block of Markdown. The template leaves room below the snapshots for my own commitments and work log.
+n8n runs the job at 06:00, Europe/Madrid. If my Mac is asleep, the workflow doesn't backfill the missed note when it wakes. n8n sends the task snapshot with `dry_run` set to false. Omitting that flag gives a preview. Vault-AI chooses the filename using the date in Madrid and writes the note with its briefing already filled in, without a model call. The endpoint rejects a caller-supplied path or block of Markdown. The template leaves room below the snapshots for my own commitments and work log.
 
 On September 29, a manual run created the note with ten work-review items. The vault scan found zero matching `#task` lines in the notes it covered. Super Productivity was a separate question. Its adapter returned `desktop_unavailable`, so the desktop task count was unknown. The note says there are no open desktop tasks only when Super Productivity returns an empty list. I could still follow the work-review links and check the desktop tasks once the app was available.
 
@@ -73,11 +73,11 @@ In the sample below, the proposed first action is to measure the gap above the w
 
 *The link beside the suggested first action opens the original answer in the sample note.*
 
-The Approval Inbox shows the note as it stood when Vault-AI prepared the proposal, alongside the exact Markdown it wants to write. My answers appear separately from the model's interpretation. An untouched copy of the static template can be replaced. A note that already contains the six o'clock briefing keeps it, along with anything I've written. The journal can include a later task snapshot of its own. Completing a task between the two runs can leave it on the six o'clock list alone. Both lists keep the state their source reported at the time.
+The Approval Inbox shows the note as it stood when Vault-AI prepared the proposal, alongside the exact Markdown it wants to write. My answers appear separately from the model's interpretation. Vault-AI can replace a blank template stub if it matches the date-filled template byte for byte. If the scheduled job has already filled in the briefing, the proposal keeps it along with anything I've written. The journal can include a later task snapshot of its own. Completing a task between the two runs can leave it on the six o'clock list alone. Both lists keep the state their source reported at the time.
 
 Approving the proposal authorizes that version of the edit. The n8n dispatcher uses a separate credential to submit the exact plan. At apply time Vault-AI checks the recorded hash or expected absence of the note and reads the destination once more before the atomic write. An edit it detects stops the write. Obsidian can still save the file between that last check and the replacement.
 
-If I've approved a journal change and can't find it in the note, I can look up the operation in Vault-AI's append-only audit log. Its OpenTelemetry records include the actor and outcome, even for denied requests, and leave out note contents and prompts. Where trace IDs are available, I can match the event to activity elsewhere in the stack. For workflows that support replay or rollback, I can use that trail with the saved plans and receipts to decide what to retry or restore.
+If I've approved a journal change and can't find it in the note, I check Vault-AI's append-only audit log. Its OpenTelemetry records show who requested the change and how it ended, including denials. When there's a trace ID, I can follow it across services.
 
 ## Going back to the source
 
@@ -86,3 +86,5 @@ I often remember the problem I was working on and have no idea what I called the
 I also save recipe articles in the vault. A separate workflow uses structured recipe data or model-assisted extraction to prepare a cooking note I can check against the article. Saving the note to Obsidian and sending it to Mealie, my recipe manager, each require their own approval.
 
 I haven't measured whether this saves me time once I include the work of building it and reviewing the proposals. Journal proposals can still pile up in the Approval Inbox. The part that helps now is having the link to a draft that's due for review in the note I'm already opening.
+
+[Next: Part Two →]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-two %})

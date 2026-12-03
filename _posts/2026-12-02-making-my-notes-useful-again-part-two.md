@@ -35,7 +35,7 @@ Each missing bookmark had the same date and truncated title as an existing filen
 
 Comparing IDs fixed the collisions. The other problem was in the Markdown itself. The plugin wrapped titles containing double quotes in single quotes. If the title also contained an apostrophe, the plugin needed to double it. The malformed YAML kept Vault-AI from preparing metadata changes for those notes.
 
-On November 11, an inventory of 6,829 files found twelve malformed title lines. The repair added sixteen apostrophes across those lines. The bookmark IDs, URLs, and everything below the frontmatter stayed byte-for-byte identical. The plugin fix was installed that day for the next normal Obsidian restart. With existing-file updates disabled, the twelve copies in the vault needed a separate repair.
+On November 11, an inventory of 6,829 files found twelve malformed title lines. The repair added sixteen apostrophes across those lines. The bookmark IDs, URLs, and everything below the frontmatter stayed byte-for-byte identical. The fix went onto disk that day. Obsidian was still running and would load it at the next restart. With existing-file updates disabled, the twelve copies in the vault needed a separate repair.
 
 The plugin imports my highlights when it creates a file. I turned off updates to existing files so the sync preserves my annotations. That means a highlight I add in Karakeep after the initial import stays there until I copy it over from the source.
 
@@ -61,7 +61,7 @@ A different issue can point to a web edition I've already saved. In that case th
 
 If Gmail shows `Processed` and I can't find the bookmark, I check the subscription's Deliveries view for the worker result. An `Error` label sends me back to the routing or submission step. Once I've corrected the problem, I can remove the label to make the message eligible for the next poll. The workflow leaves execution payload retention off, so I look for the original email in Gmail.
 
-An isolated September test submitted two sample issues twice each. The worker initially saved the link fixture as text because its “View in browser” URL used a reserved `.invalid` host. With a unique path on `example.com`, the worker saved a link bookmark even though the test instance couldn't crawl the page. Karakeep returned the original IDs on replay. After the worker finished, a search by newsletter source and subscription ID found two bookmarks from the four submissions, one link and one text.
+An isolated September test submitted two sample issues twice each. Karakeep returned the original delivery IDs on replay. Once the worker finished, a search by newsletter source and subscription ID found two bookmarks from the four submissions, one link and one text.
 
 ## What happens when I save a video
 
@@ -84,3 +84,5 @@ I also use Miyo to find older notes that might belong with something I've just s
 I read from Karakeep and review note changes away from my Mac through Tailscale Serve. It proxies private HTTPS requests to selected services listening on loopback. Karakeep and the Approval Inbox still require their own sign-ins. Vault-AI, the model router, and the database stay off the Serve allowlist.
 
 I'd still recommend Reader to someone who wants to read and highlight without maintaining an import. I wanted to keep the archive myself and be able to open the source next to my own notes. When one of those copies goes missing, I now know to check for a bookmark in Karakeep before I start looking at filenames in Obsidian.
+
+[← Previous: Part One]({{ site.baseurl }}{% post_url 2026-10-24-making-my-notes-useful-again %}) · [Next: Part Three →]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-three %})

@@ -54,7 +54,7 @@ The grader still used the client schema. To reproduce the discrepancy, I rendere
 
 I raised the sampling temperature from zero to one and reran the three failures. The saved-chat search produced the expected call, and the two argument failures remained. A separate run with high reasoning effort at temperature zero passed none of the three.
 
-The patch uses `required` to mark optional top-level parameters and includes the literal values for enums. I made a control alias with the original template and a candidate alias with the correction. They ran the same captured request bodies with the same model weights and sampling settings, and both aliases went through the same creation procedure.
+The patch renders top-level parameters omitted from the schema's `required` array as optional and preserves enum values. I made a control alias with the original template and a candidate alias with both changes. They ran the same captured request bodies with the same model weights and sampling settings, and both aliases went through the same creation procedure.
 
 My first control alias used symlinks to the production weight blobs. Creating the alias changed the timestamp on one of those blobs. Its hash still matched the lock, but creating a test alias was supposed to leave production files alone. I discarded that trial and gave each side its own copy-on-write files.
 
@@ -66,7 +66,7 @@ The control passed 0 of 3 captured requests, and the corrected alias passed 3 of
 
 ## Comparing two notes
 
-An earlier note recommending a smaller model and a later note about a failed tool call can look like a contradiction. I'd need to read both to see whether the earlier recommendation covered tool use. I give Vault-AI's `claim-review` operation the two paths and the question. It hands up to 12,000 bytes per note and 24,000 bytes across the sources to the `vault-knowledge` route. The model call has no tools.
+An earlier note recommending a smaller model and a later note about a failed tool call can look like a contradiction. I'd need to read both to see whether the earlier recommendation covered tool use. I give Vault-AI's `claim-review` operation the two paths and the question. Vault-AI sends the selected notes and the question to the `vault-knowledge` route. The model call has no tools.
 
 Each proposed insight has to quote both notes. Vault-AI checks that a quote is long enough and occurs in the named source, then gives me a link and line number. I can check the paragraph around “works” to see whether the comparison holds up.
 
@@ -84,4 +84,6 @@ In September I moved `general-reasoning` from GPT-OSS 120B to 20B while retainin
 
 ## Giving a recipe run a time limit
 
-In a recipe-roundup test, the uncapped model calls timed out. A manual run with an output cap identified nine recipes and prepared Markdown for five. Four linked pages were unavailable to the fetcher. Part Four uses a smaller sample roundup to show what I check before saving a recipe note.
+In a recipe-roundup test, the uncapped model calls timed out. A manual run with an output cap identified nine recipes and prepared Markdown for five. Four linked pages were unavailable to the fetcher. [Part Four]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-four %}) uses a smaller sample roundup to show what I check before saving a recipe note.
+
+[← Previous: Part Two]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-two %}) · [Next: Part Four →]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-four %})

@@ -19,7 +19,7 @@ excerpt: >
   goes missing, though recovery depends on the workflow involved.
 ---
 
-Suppose I've approved the lentil-salad plan from Part Four. n8n asks Vault-AI to create the note in Obsidian, and the connection drops before Vault-AI replies. n8n can report the attempt as failed even if Vault-AI already wrote the note. Before trying again, I'd want to know which write I authorized and what evidence it left behind.
+Suppose I've approved the lentil-salad plan from [Part Four]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-four %}). n8n asks Vault-AI to create the note in Obsidian, and the connection drops before Vault-AI replies. n8n can report the attempt as failed even if Vault-AI already wrote the note. Before trying again, I'd want to know which write I authorized and what evidence it left behind.
 
 ## The plan ID on the approval
 
@@ -33,7 +33,7 @@ One roundup can produce several recipe plans. The plan ID tells me exactly which
 
 I'd take the plan ID from the approval and look for the receipt JSON in Vault-AI. A receipt that matches the saved plan's fingerprint and expected operations records an earlier application. I'd still open the note to see what's there now.
 
-I can also search the mutation audit for the plan ID and see who asked for the write and how it ended. The approval records an n8n execution reference, but the dispatcher and child workflow both set `saveDataErrorExecution` to `none`. For the exact Markdown I approved, I'd open the saved plan.
+I'd open the saved plan for the exact Markdown I approved. I can also search the mutation audit for that plan ID to see who requested the write and how it ended.
 
 In the sample vault below, the note gets a reminder to taste before adding salt between the initial apply and a separately authorized replay of the same plan. On replay, Vault-AI matches the receipt against the fingerprint and expected operations, records the replay and returns `already-applied`. It returns before rechecking the roundup or writing the recipe, so the edit stays in the note.
 
@@ -55,7 +55,7 @@ With a file and no receipt, I'd compare the note with the exact Markdown in the 
 
 ## When another worker can try
 
-The approval service claims work in PostgreSQL with `FOR UPDATE SKIP LOCKED` and issues a grant for the lease. Once the lease expires, the old grant can't report an outcome. Another worker can claim the job if the approval is still valid, even if the earlier request to Vault-AI is in flight. If the service accepts a failure report, it marks the approval terminal `failed` and future polls skip it. The vault write happens outside that transaction, so I still need to check the file and receipt.
+The approval service claims work in PostgreSQL with `FOR UPDATE SKIP LOCKED` and issues a grant for the lease. Once the lease expires, the old grant can't report an outcome. Another worker can claim the job if the approval is still valid, even if the earlier request to Vault-AI is in flight. If both requests try to create the same recipe path, the hard link prevents a second create. If the second request finds the file before it can match a receipt, I still need to reconcile the outcome against the saved plan. A failure report that the approval service accepts puts the approval in terminal `failed` and future polls skip it.
 
 ## The same lost reply in my reading history
 
@@ -65,6 +65,8 @@ The adapter reads Ryot through a read-only PostgreSQL connection and uses fixed 
 
 One regression test starts at 20%. The attempted update to 40% is still unresolved when the sync returns. The test completes the queued update, simulates a manual edit to 50% in Ryot and then passes a new Apple Books export at 60%. The adapter reads back 50%, which fails to confirm the pending 40% write. The test checks that the next sync reports the source record as unresolved and leaves Ryot at 50%.
 
-The daily-note job from [the first post](https://ryneandal.github.io/2026/10/24/making-my-notes-useful-again) can stop as soon as it finds today's file, even if I just created an empty note. For reading progress, seeing 50% is enough reason to leave it alone. Applying 60% would replace an intervening edit while the 40% write was still unresolved.
+Applying 60% would replace the intervening edit while the 40% write was still unresolved.
 
 If I come back later and can't remember whether the salad made it into my vault, I can open the plan I approved, check the receipt, and read the note as it stands. Then I can pick up where I stopped.
+
+[← Previous: Part Four]({{ site.baseurl }}{% post_url 2026-12-02-making-my-notes-useful-again-part-four %})
