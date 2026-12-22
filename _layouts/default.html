@@ -94,6 +94,13 @@
   {% if page.mermaid %}
     {% include mermaid.html %}
   {% endif %}
+
+  <script>
+    document.querySelectorAll('#main-content .post a.footnote, #main-content .post .footnotes a[href]:not(.reversefootnote)').forEach(function (link) {
+      link.target = '_blank';
+      link.relList.add('noopener', 'noreferrer');
+    });
+  </script>
 </body>
 
 </html>
